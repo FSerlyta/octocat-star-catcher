@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Octocat Star Catcher</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:12px;font-family:system-ui,sans-serif;background:linear-gradient(160deg,#9fdcff,#d9c7ff,#ffd6ec);color:#211b45}
+.game{width:min(100%,460px);padding:16px;border:3px solid #211b45;border-radius:28px;background:#ffffffd6;text-align:center}
+h1{margin:0;font-size:2rem}.sub{font-weight:700;color:#5b4b8a}
+.hud{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:12px 0}.hud div{padding:8px 3px;border:2px solid #211b45;border-radius:14px;background:#fff7c2;font-size:.75rem;font-weight:800}.hud strong{display:block;font-size:1.05rem}
+.field{position:relative;width:min(100%,405px,calc(68vh*9/16));aspect-ratio:9/16;margin:auto;overflow:hidden;border:3px solid #211b45;border-radius:22px;background:linear-gradient(#263b8f,#6d5bd0 56%,#b565c8);touch-action:none;cursor:none}
+.item{position:absolute;top:0;left:0;font-size:34px;pointer-events:none;will-change:transform}
+.octocat{position:absolute;left:50%;bottom:14px;width:82px;height:82px;transform:translateX(-50%);pointer-events:none}
+.head{position:relative;width:70px;height:58px;margin:auto;border:3px solid #211b45;border-radius:48%;background:#fff}
+.ear{position:absolute;top:-13px;width:24px;height:28px;border:3px solid #211b45;background:#fff;clip-path:polygon(50% 0,100% 100%,0 100%)}.ear.l{left:3px;transform:rotate(-17deg)}.ear.r{right:3px;transform:rotate(17deg)}
+.eye{position:absolute;top:25px;width:9px;height:13px;border-radius:50%;background:#211b45}.eye.l{left:18px}.eye.r{right:18px}
+.cheek{position:absolute;top:37px;width:13px;height:8px;border-radius:50%;background:#ffb3c7}.cheek.l{left:7px}.cheek.r{right:7px}
+.nose{position:absolute;left:50%;top:36px;width:8px;height:6px;border-radius:50%;background:#ff8fab;transform:translateX(-50%)}
+.tentacles{display:flex;justify-content:center;gap:4px;margin-top:-5px}.tentacle{width:11px;height:25px;border:3px solid #211b45;border-top:0;border-radius:0 0 50% 50%;background:#fff;transform-origin:top;animation:wig .42s ease-in-out infinite alternate}.tentacle:nth-child(2n){animation-delay:.14s}
+@keyframes wig{from{transform:rotate(-13deg)}to{transform:rotate(13deg)}}
+.msg{position:absolute;inset:0;display:grid;place-content:center;padding:24px;background:#211b457a;color:#fff}.msg[hidden]{display:none}
+button{justify-self:center;padding:12px 22px;border:3px solid #211b45;border-radius:999px;background:#ffd93d;font:inherit;font-weight:900;cursor:pointer}
+</style></head><body>
+<main class="game"><h1>⭐ Octocat Star Catcher ⭐</h1><p class="sub">Catch the stars, dodge the bombs, climb to level 100!</p>
+<section class="hud"><div>Score<strong id="score">0</strong></div><div>Level<strong id="level">1 / 100</strong></div><div>HP<strong id="hp">❤️❤️</strong></div><div>Time<strong id="time">0:00</strong></div></section>
+<section class="field" id="field">
+<div class="octocat" id="octocat"><div class="head"><span class="ear l"></span><span class="ear r"></span><span class="eye l"></span><span class="eye r"></span><span class="cheek l"></span><span class="cheek r"></span><span class="nose"></span></div><div class="tentacles"><span class="tentacle"></span><span class="tentacle"></span><span class="tentacle"></span><span class="tentacle"></span><span class="tentacle"></span></div></div>
+<div class="msg" id="msg"><h2 id="mt">Ready?</h2><p id="mx">Move Octocat to catch falling stars. Avoid the bombs — you have 2 hearts!</p><button id="start">Start Game</button></div>
+</section><p class="sub">Move with your mouse, finger, or ← → arrow keys.</p></main>
+<script>
+const F=document.getElementById('field'),O=document.getElementById('octocat'),S=document.getElementById('score'),L=document.getElementById('level'),H=document.getElementById('hp'),T=document.getElementById('time'),M=document.getElementById('msg'),MT=document.getElementById('mt'),MX=document.getElementById('mx'),B=document.getElementById('start');
+const MAX_LEVEL=100,STARS_PER_LEVEL=5;
+let playing=false,score=0,level=1,hp=2,elapsed=0,x=0,items=[],spawnT=null,clockT=null,raf=null,last=0;
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function hud(){S.textContent=score;L.textContent=level+' / '+MAX_LEVEL;H.textContent='❤️'.repeat(hp)+'🖤'.repeat(2-hp);T.textContent=fmt(elapsed)}
+function move(nx){const h=O.offsetWidth/2;x=Math.max(h,Math.min(F.clientWidth-h,nx));O.style.left=x+'px'}
+function spawn(){if(!playing)return;const bomb=Math.random()<Math.min(.34,.08+(level-1)*.004);const el=document.createElement('div');el.className='item';el.textContent=bomb?'💣':'⭐';F.appendChild(el);items.push({el,bomb,x:Math.random()*Math.max(0,F.clientWidth-34),y:-34,speed:(bomb?75:65)+Math.random()*25+(level-1)*1.2})}
+function remove(it){it.el.remove();items=items.filter(o=>o!==it)}
+function end(){playing=false;clearInterval(spawnT);clearInterval(clockT);cancelAnimationFrame(raf);[...items].forEach(remove);MT.textContent='Game Over';MX.textContent=`You scored ${score} points, reached level ${level} of ${MAX_LEVEL}, and played for ${fmt(elapsed)}.`;B.textContent='Play Again';M.hidden=false;hud()}
+function animate(ts){if(!playing)return;const dt=Math.min(.05,(ts-last)/1000||0);last=ts;const top=F.clientHeight-O.offsetHeight-14,bot=F.clientHeight-14,left=x-O.offsetWidth/2,right=x+O.offsetWidth/2;
+for(const it of [...items]){it.y+=it.speed*dt;it.el.style.transform=`translate(${it.x}px,${it.y}px)`;const cx=it.x+17;const caught=it.y+34>=top&&it.y<=bot&&cx>=left&&cx<=right;
+if(caught){remove(it);if(it.bomb){hp--;hud();if(hp<=0){end();return}}else{score++;level=Math.min(MAX_LEVEL,1+Math.floor(score/STARS_PER_LEVEL));hud()}}else if(it.y>F.clientHeight+34)remove(it)}
+raf=requestAnimationFrame(animate)}
+function start(){clearInterval(spawnT);clearInterval(clockT);cancelAnimationFrame(raf);[...items].forEach(remove);score=0;level=1;hp=2;elapsed=0;playing=true;last=performance.now();hud();move(F.clientWidth/2);M.hidden=true;spawn();spawnT=setInterval(spawn,720);clockT=setInterval(()=>{elapsed++;hud()},1000);raf=requestAnimationFrame(animate)}
+B.onclick=start;
+F.addEventListener('pointermove',e=>{if(playing)move(e.clientX-F.getBoundingClientRect().left)});
+F.addEventListener('pointerdown',e=>{if(playing)move(e.clientX-F.getBoundingClientRect().left)});
+document.addEventListener('keydown',e=>{if(!playing)return;if(e.key==='ArrowLeft'){e.preventDefault();move(x-34)}if(e.key==='ArrowRight'){e.preventDefault();move(x+34)}});
+hud();move(F.clientWidth/2);
+</script></body></html>
